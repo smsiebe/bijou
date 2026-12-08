@@ -8,6 +8,7 @@ import platform
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -136,6 +137,26 @@ def _launch_loopback_app_window(settings: BijouSettings) -> int:
     return 0
 
 
+def _is_db_lock_error(exc: BaseException) -> bool:
+    """Return True if an exception indicates DuckDB/SQLite storage is locked by another Bijou process."""
+    msg = str(exc).lower()
+    return "used by another process" in msg or "could not set lock on file" in msg
+
+
+def _notify_windowless_error(title: str, message: str) -> None:
+    """Show a native Windows dialog when running under windowless pythonw.exe."""
+    if platform.system().lower() != "windows":
+        return
+    if not (sys.executable.lower().endswith("pythonw.exe") or sys.stdin is None):
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, message, title, 0x00000030)
+    except Exception:
+        pass
+
+
 def launch_desktop(
     settings: BijouSettings | None = None,
     icon_path: Path | None = None,
@@ -146,6 +167,13 @@ def launch_desktop(
     try:
         return _launch_pywebview_desktop(resolved, ico)
     except Exception as exc:
+        if _is_db_lock_error(exc):
+            logger.error("Bijou database is already locked by another running process: %s", exc)
+            _notify_windowless_error(
+                "Bijou Already Running",
+                f"Another Bijou process is currently holding the local database lock.\n\n{exc}",
+            )
+            return 1
         logger.warning("pywebview desktop launch failed (%s); falling back to loopback app window", exc)
         return _launch_loopback_app_window(resolved)
 

@@ -98,3 +98,40 @@ def test_cli_desktop_mode_invokes_launch_desktop(monkeypatch: pytest.MonkeyPatch
     assert result.exit_code == 0
     assert len(seen) == 1
     assert seen[0].mode == "desktop"
+
+
+def test_launch_desktop_exits_cleanly_when_database_is_locked(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def locked(*args: object, **kwargs: object) -> int:
+        raise RuntimeError(
+            'IO Error: Cannot open file "bijou_telemetry.duckdb": '
+            "The process cannot access the file because it is being used by another process."
+        )
+
+    fallback_called = False
+
+    def unexpected_fallback(settings: BijouSettings) -> int:
+        nonlocal fallback_called
+        fallback_called = True
+        return 0
+
+    dialog_calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(desktop, "_launch_pywebview_desktop", locked)
+    monkeypatch.setattr(desktop, "_launch_loopback_app_window", unexpected_fallback)
+    monkeypatch.setattr(desktop, "_notify_windowless_error", lambda title, msg: dialog_calls.append((title, msg)))
+
+    settings = BijouSettings(
+        mode="desktop",
+        db_uri=f"sqlite:///{tmp_path}/locked.db",
+        duckdb_path=str(tmp_path / "locked.duckdb"),
+    )
+    with caplog.at_level(logging.ERROR, logger=desktop.logger.name):
+        rc = desktop.launch_desktop(settings=settings)
+
+    assert rc == 1
+    assert not fallback_called
+    assert len(dialog_calls) == 1
+    assert "already locked" in caplog.text.lower()

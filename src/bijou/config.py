@@ -17,12 +17,31 @@ def _is_dir_writable(directory: Path) -> bool:
         return False
 
 
+def _is_non_project_shell_dir(directory: Path) -> bool:
+    """Return True for user shell directories (Desktop, Downloads, Home root) where DB files shouldn't be dropped."""
+    try:
+        resolved = directory.resolve()
+        home = Path.home().resolve()
+    except OSError:
+        return False
+    return resolved in {
+        home,
+        home / "Desktop",
+        home / "Downloads",
+        home / "Documents",
+        home / "OneDrive" / "Desktop",
+        home / "OneDrive" / "Downloads",
+        home / "OneDrive" / "Documents",
+    }
+
+
 def _default_data_dir() -> Path:
-    """Use CWD when writable, otherwise fall back to a writable user data directory."""
-    cwd = Path.cwd()
-    if _is_dir_writable(cwd):
-        return cwd
+    """Resolve data directory, avoiding user shell folders and honoring existing ~/.bijou stores."""
     user_dir = Path.home() / ".bijou"
+    cwd = Path.cwd()
+    if not _is_non_project_shell_dir(cwd) and _is_dir_writable(cwd):
+        if (cwd / "bijou_graph.db").exists() or not (user_dir / "bijou_graph.db").exists():
+            return cwd
     user_dir.mkdir(parents=True, exist_ok=True)
     return user_dir
 

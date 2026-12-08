@@ -175,3 +175,11 @@ def test_airgap_config_defaults_and_readonly_cwd_fallback(tmp_path: Path, monkey
     assert expected_dir.exists()
     assert expected_dir.as_posix() in settings_ro.db_uri
     assert str(expected_dir) in settings_ro.duckdb_path
+
+    fake_desktop = fake_home / "Desktop"
+    fake_desktop.mkdir()
+    monkeypatch.setattr(config_mod, "_is_dir_writable", lambda _d: True)
+    monkeypatch.setattr(config_mod.Path, "cwd", classmethod(lambda cls: fake_desktop))
+    settings_desktop = config_mod.BijouSettings()
+    assert expected_dir.as_posix() in settings_desktop.db_uri
+    assert str(expected_dir) in settings_desktop.duckdb_path
