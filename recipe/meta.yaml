@@ -1,0 +1,52 @@
+{% set name = "bijou-portfolio" %}
+{% set version = "2.0.3" %}
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  path: ..
+
+build:
+  number: 0
+  noarch: python
+  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
+  entry_points:
+    - bijou = bijou.cli:main
+    - bijou-ingest = bijou.sdk.ingest_cli:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=61.0
+    - wheel
+  run:
+    - python >=3.10
+    - pydantic >=2.7.0
+    - pydantic-settings >=2.2.0
+    - fastapi >=0.110.0
+    - uvicorn >=0.29.0
+    - sqlalchemy >=2.0.0
+    - duckdb >=0.10.0
+    - networkx >=3.2.0
+    - httpx >=0.27.0
+    - pyyaml >=6.0
+    - click >=8.1.0
+    - pywebview >=5.0
+
+test:
+  imports:
+    - bijou
+  requires:
+    - pip
+  commands:
+    - pip check
+
+about:
+  home: https://github.com/smsiebe/bijou
+  license: MIT
+  license_family: MIT
+  summary: Multi-Echelon Impact & Causal Graph Engine with Air-Gapped Web UI & Python SDK
+  dev_url: https://github.com/smsiebe/bijou
